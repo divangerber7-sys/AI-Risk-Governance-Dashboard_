@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>MGSA AI Risk Governance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1B3A5C;--blue:#2E75B6;--purple:#5C3A7A;--teal:#0D6E6E;
+  --text:#1A1A1A;--text2:#595959;--border:#CCCCCC;
+  --bg:#F8F9FA;--bg2:#F2F2F2;
+  --rf:#F4CCCC;--rt:#A61C00;
+  --of:#FCE4D6;--ot:#C55A11;
+  --af:#FFF3CD;--at:#9C6500;
+  --gf:#D9EAD3;--gt:#1E6B3C;
+  --bf:#D6E4F0;--bt:#1B3A5C;
+  --pf:#EDE4F5;--pt:#5C3A7A;
+}
+body{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--text);background:#fff}
+.pg-hdr{background:var(--navy);display:flex;flex-direction:column}
+.hdr-top{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 0}
+.hdr-org{font-size:11px;font-weight:700;color:rgba(255,255,255,.65);letter-spacing:.1em;text-transform:uppercase}
+.hdr-ref{font-size:11px;color:rgba(255,255,255,.4);letter-spacing:.04em}
+.hdr-main{padding:12px 24px 0}
+.hdr-title{font-size:26px;font-weight:700;color:#fff;letter-spacing:-.3px}
+.hdr-sub{font-size:13px;color:rgba(255,255,255,.65);margin-top:4px}
+.tab-bar{display:flex;padding:0 24px;gap:0;overflow-x:auto;margin-top:12px}
+.tab{padding:12px 20px;font-size:13px;font-weight:700;cursor:pointer;border:none;background:none;color:rgba(255,255,255,.5);border-bottom:3px solid transparent;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;transition:color .15s,border-color .15s}
+.tab:hover{color:rgba(255,255,255,.85)}
+.tab.on{color:#fff;border-bottom-color:rgba(255,255,255,.9)}
+.panel{display:none;padding:24px}
+.panel.on{display:block}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:20px}
+.mc{background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:14px 16px}
+.ml{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);margin-bottom:4px}
+.mv{font-size:24px;font-weight:700}
+.ms{font-size:11px;color:var(--text2);margin-top:3px}
+.st{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--navy);margin-bottom:10px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:3px;white-space:nowrap}
+.bc{background:var(--rf);color:var(--rt)}.bh{background:var(--of);color:var(--ot)}
+.bm{background:var(--af);color:var(--at)}.bg{background:var(--gf);color:var(--gt)}
+.bp{background:var(--bf);color:var(--bt)}.bpu{background:var(--pf);color:var(--pt)}
+.tw{overflow-x:auto;border:.5px solid var(--border);border-radius:6px}
+.tw.sh{max-height:480px;overflow-y:auto}
+.dt{width:100%;border-collapse:collapse;font-size:12px}
+.dt th{background:var(--navy);color:#fff;padding:9px 10px;font-weight:700;font-size:11px;text-align:left;position:sticky;top:0;z-index:2;white-space:nowrap;letter-spacing:.05em;text-transform:uppercase}
+.dt td{padding:8px 10px;border-bottom:.5px solid var(--border);vertical-align:top}
+.dt tr:last-child td{border-bottom:none}
+.dt tr:hover td{background:var(--bg2)}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.cb{background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:14px;margin-bottom:16px}
+.cw{position:relative;width:100%}
+.fbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.fbar select,.fbar input{font-size:13px;padding:7px 10px;border-radius:4px;border:.5px solid var(--border);background:#fff;color:var(--text);font-family:Arial,Helvetica,sans-serif}
+.fbar input{min-width:180px}
+.ttp{position:fixed;background:var(--navy);color:#fff;font-size:12px;padding:8px 12px;border-radius:4px;pointer-events:none;opacity:0;z-index:9999;max-width:280px;line-height:1.6;font-family:Arial,Helvetica,sans-serif;transition:opacity .1s}
+/* MODEL CARD */
+.model-card{background:#fff;border:.5px solid var(--border);border-left:4px solid;border-radius:6px;padding:14px 16px;margin-bottom:10px}
+.model-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.model-name{font-size:13px;font-weight:700}
+/* PROGRESS */
+.pb{height:10px;background:var(--bg2);border-radius:5px;overflow:hidden;margin-top:4px}
+.pb-fill{height:100%;border-radius:5px}
+/* TIER PILL */
+.tier1{background:#FFF3CD;color:#412402;font-size:11px;font-weight:700;padding:2px 8px;border-radius:3px;border:.5px solid #EF9F27}
+.tier2{background:var(--bf);color:var(--bt);font-size:11px;font-weight:700;padding:2px 8px;border-radius:3px;border:.5px solid var(--blue)}
+.tier3{background:var(--gf);color:var(--gt);font-size:11px;font-weight:700;padding:2px 8px;border-radius:3px;border:.5px solid #639922}
+.tier4{background:var(--bg2);color:var(--text2);font-size:11px;font-weight:700;padding:2px 8px;border-radius:3px}
+/* MATURITY TRACK */
+.mat-track{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:4px}
+.mat-seg{flex:1;border-right:.5px solid #fff}
+/* TL */
+.tl-item{display:flex;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:.5px solid var(--border)}
+.tl-item:last-child{border-bottom:none}
+.tl-col{display:flex;flex-direction:column;align-items:center}
+.tl-dot{width:12px;height:12px;border-radius:50%;border:2px solid;flex-shrink:0}
+.tl-vl{width:2px;flex:1;background:var(--border);margin:2px 5px 0 5px}
+.tl-body{flex:1}
+.tl-date{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.tl-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.tl-desc{font-size:12px;color:var(--text2)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+/* RISK HEATMAP */
+.rh-cell{padding:7px 4px;text-align:center;font-size:10px;font-weight:700;border:.5px solid var(--border);cursor:default}
+.rh-5{background:#fcebeb;color:#791F1F}.rh-4{background:#f7c1c1;color:#791F1F}
+.rh-3{background:var(--af);color:var(--at)}.rh-2{background:var(--gf);color:var(--gt)}.rh-1{background:var(--bg2);color:var(--text2)}
+.portfolio-disclaimer{
+  position:sticky;top:0;z-index:9999;width:100%;
+  background:#7A1F1F;color:#ffffff;
+  font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;
+  padding:10px 16px;box-sizing:border-box;text-align:center;
+  border-bottom:3px solid #4a1212;
+}
+.portfolio-disclaimer strong{font-weight:700}
+.portfolio-disclaimer a{color:#ffffff;text-decoration:underline;font-weight:700}
+@media (max-width:640px){.portfolio-disclaimer{font-size:12px;padding:10px 12px}}
+</style>
+</head>
+<body>
+<div class="portfolio-disclaimer">
+  ⚠ <strong>Fictional company &amp; data — independent portfolio exercise by Divan Gerber.</strong>
+  All organizations, figures, and scenarios on this site are simulated for demonstration purposes.
+  Not a role held or real employer information. Named roles (CDO, CMIO, GRC Lead, etc.) and any patient, incident, or regulatory details shown are entirely fictional.
+  <a href="#about-this-portfolio">Read more</a>
+</div>
+<div class="ttp" id="tip"></div>
+
+<div class="pg-hdr">
+  <div class="hdr-top">
+    <div class="hdr-org">MedRetail Group South Africa</div>
+    <div class="hdr-ref">CDO-DASH-2025-022 &nbsp;|&nbsp; Q2 FY2025 &nbsp;|&nbsp; Office of the CDO &amp; Ethics Panel</div>
+  </div>
+  <div class="hdr-main">
+    <div class="hdr-title">AI Risk &amp; Governance Dashboard</div>
+    <div class="hdr-sub">Office of the Chief Data Officer &nbsp;&bull;&nbsp; 14 AI models &nbsp;&bull;&nbsp; Maturity: 3.2/5.0 &nbsp;&bull;&nbsp; Target: 4.0 by Q1 FY2026 &nbsp;&bull;&nbsp; Ethics Panel: August 2025 &nbsp;&bull;&nbsp; Q2 FY2025</div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab on" onclick="sw('overview')">Overview</button>
+    <button class="tab" onclick="sw('models')">Model register</button>
+    <button class="tab" onclick="sw('incidents')">AI incidents</button>
+    <button class="tab" onclick="sw('bias')">Bias &amp; fairness</button>
+    <button class="tab" onclick="sw('governance')">Governance maturity</button>
+    <button class="tab" onclick="sw('pathway')">Governance pathway</button>
+    <button class="tab" onclick="sw('ethics')">Ethics Panel</button>
+  </div>
+</div>
+
+<!-- ══ OVERVIEW ══════════════════════════════════════════════════════════ -->
+<div class="panel on" id="p-overview">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Total AI models</div><div class="mv">14</div><div class="ms">In production</div></div>
+    <div class="mc"><div class="ml">Fully governed</div><div class="mv" style="color:var(--gt)">9</div><div class="ms">Tier pathway complete</div></div>
+    <div class="mc"><div class="ml">Ungoverned (active)</div><div class="mv" style="color:var(--rt)">2</div><div class="ms">Marketing GenAI · Warehouse AI</div></div>
+    <div class="mc"><div class="ml">Suspended</div><div class="mv" style="color:var(--pt)">3</div><div class="ms">Clinical triage · HR screening · Patient FAQ</div></div>
+    <div class="mc"><div class="ml">Governance maturity</div><div class="mv" style="color:var(--at)">3.2<span style="font-size:14px;font-weight:400">/5.0</span></div><div class="ms">Target: 4.0 by Q1 2026</div></div>
+    <div class="mc"><div class="ml">Ethics Panel</div><div class="mv" style="color:var(--pt)">Not yet</div><div class="ms">Constitution: Aug 2025</div></div>
+    <div class="mc"><div class="ml">Models bias-tested</div><div class="mv" style="color:var(--at)">7<span style="font-size:14px;font-weight:400">/14</span></div><div class="ms">SA-calibrated: 0 of 14</div></div>
+    <div class="mc"><div class="ml">Q2 AI incidents</div><div class="mv" style="color:var(--rt)">2</div><div class="ms">Clinical + HR — both escalated</div></div>
+  </div>
+
+  <!-- Maturity gauge bar -->
+  <div class="cb" style="margin-bottom:16px">
+    <div class="st">AI governance maturity — 3.2/5.0 — path to Level 4 by Q1 FY2026</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+      <div style="flex:1">
+        <div style="display:flex;height:24px;border-radius:4px;overflow:hidden;margin-bottom:6px">
+          <div style="width:64%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff">Level 3.2 — Current</div>
+          <div style="width:16%;background:#D6E4F0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--navy)">→ 4.0</div>
+          <div style="width:20%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text2)">5.0</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2)">
+          <span>Level 1 — Initial</span><span>Level 2 — Developing</span><span>Level 3 — Defined</span><span style="color:var(--gt);font-weight:700">Level 4 — Managed (target Q1 2026)</span><span>Level 5</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Model status — 14 production models</div>
+      <div class="cw" style="height:220px"><canvas id="modelStatusChart" role="img" aria-label="Donut chart of AI model governance status"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Models by tier classification</div>
+      <div class="cw" style="height:220px"><canvas id="tierChart" role="img" aria-label="Bar chart of AI models by risk tier"></canvas></div>
+    </div>
+  </div>
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Governance maturity trajectory — Q1 FY2024 to Q1 FY2026 (projected)</div>
+      <div class="cw" style="height:200px"><canvas id="matTrendChart" role="img" aria-label="Line chart of governance maturity score over time with projections"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Bias testing status — 14 models</div>
+      <div class="cw" style="height:200px"><canvas id="biasStatusChart" role="img" aria-label="Bar chart of bias testing completion by model"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODEL REGISTER ════════════════════════════════════════════════════ -->
+<div class="panel" id="p-models">
+  <div class="fbar">
+    <input type="text" id="msrch" placeholder="Search model..." oninput="renderModels()">
+    <select id="mfTier" onchange="renderModels()"><option value="">All tiers</option><option>Tier 1</option><option>Tier 2</option><option>Tier 3</option><option>Tier 4</option></select>
+    <select id="mfStatus" onchange="renderModels()"><option value="">All statuses</option><option>Governed</option><option>Ungoverned</option><option>Suspended</option><option>Planned</option></select>
+    <select id="mfDom" onchange="renderModels()"><option value="">All domains</option></select>
+  </div>
+  <div class="tw sh">
+    <table class="dt">
+      <thead><tr>
+        <th style="width:60px">ID</th>
+        <th style="min-width:190px">Model name</th>
+        <th style="width:80px">Tier</th>
+        <th style="width:90px">Domain</th>
+        <th style="width:90px">Status</th>
+        <th style="width:80px">Bias tested</th>
+        <th style="width:80px">Owner</th>
+        <th style="width:90px">Last reviewed</th>
+        <th>Notes</th>
+      </tr></thead>
+      <tbody id="modelBody"></tbody>
+    </table>
+  </div>
+  <div style="font-size:12px;color:var(--text2);margin-top:8px" id="modelCount"></div>
+</div>
+
+<!-- ══ AI INCIDENTS ═══════════════════════════════════════════════════════ -->
+<div class="panel" id="p-incidents">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Total AI incidents</div><div class="mv" style="color:var(--rt)">5</div><div class="ms">FY2025 YTD</div></div>
+    <div class="mc"><div class="ml">Severity 1 (patient safety)</div><div class="mv" style="color:var(--rt)">3</div><div class="ms">Clinical triage — 3 events</div></div>
+    <div class="mc"><div class="ml">Severity 2 (significant harm)</div><div class="mv" style="color:var(--ot)">1</div><div class="ms">HR bias — 214 affected</div></div>
+    <div class="mc"><div class="ml">Severity 3 (operational)</div><div class="mv" style="color:var(--at)">1</div><div class="ms">Marketing GenAI hallucination</div></div>
+    <div class="mc"><div class="ml">Models suspended Q2</div><div class="mv" style="color:var(--pt)">3</div><div class="ms">Following incidents</div></div>
+    <div class="mc"><div class="ml">RCAs complete</div><div class="mv" style="color:var(--rt)">0<span style="font-size:14px;font-weight:400">/2</span></div><div class="ms">Both due 6 June 2025</div></div>
+  </div>
+
+  <!-- Clinical AI Incident Card -->
+  <div class="model-card" style="border-left-color:var(--rt)">
+    <div class="model-hdr">
+      <div><div class="model-name" style="color:var(--rt)">AI Incident — INC-AI-001 &nbsp;|&nbsp; Clinical Triage AI &nbsp;|&nbsp; Severity 1 — Patient Safety</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">14 May 2025 &nbsp;|&nbsp; Model suspended &nbsp;|&nbsp; HPCSA engaged &nbsp;|&nbsp; Legal response initiated</div></div>
+      <span class="badge bc">Active — RCA pending</span>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Three medication dosage events at MGSA clinical facilities attributed to AI recommendation failures. Event 1: incorrect dose for paediatric patient — family letter of demand anticipated. Event 2: contraindication not flagged — clinician overrode manually. Event 3: allergy interaction missed — patient hospitalised. All three events occurred at facilities where clinicians were not trained on override protocols and the model was operating without contraindication cross-reference to the pharmacy dispensing system.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px">
+      <div style="background:var(--rf);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--rt);text-transform:uppercase;letter-spacing:.06em">Root cause (preliminary)</div><div style="font-size:12px;color:var(--rt);margin-top:4px">Training data: 4.2% paediatric vs 18% population. No contraindication integration. No override training. No performance monitoring.</div></div>
+      <div style="background:var(--rf);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--rt);text-transform:uppercase;letter-spacing:.06em">Regulatory exposure</div><div style="font-size:12px;color:var(--rt);margin-top:4px">HPCSA professional inquiry. Information Regulator patient data. Anticipated letter of demand (Event 1). Up to R15M exposure.</div></div>
+      <div style="background:var(--af);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--at);text-transform:uppercase;letter-spacing:.06em">Reactivation conditions</div><div style="font-size:12px;color:var(--at);margin-top:4px">Full Tier 1 pathway. Independent clinical validation. Contraindication integration. Override training 120 facilities. Board written approval. Earliest: Q4 2025.</div></div>
+      <div style="background:var(--af);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--at);text-transform:uppercase;letter-spacing:.06em">Immediate actions</div><div style="font-size:12px;color:var(--at);margin-top:4px">Technical lock 23 May. RCA by 6 June. Clinical validation adviser 30 June. Interim triage protocol redesign 14 June.</div></div>
+    </div>
+  </div>
+
+  <!-- HR Incident Card -->
+  <div class="model-card" style="border-left-color:var(--ot)">
+    <div class="model-hdr">
+      <div><div class="model-name" style="color:var(--ot)">AI Incident — INC-AI-002 &nbsp;|&nbsp; HR Candidate Screening &nbsp;|&nbsp; Severity 2 — Significant Harm</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">2 May 2025 &nbsp;|&nbsp; Model suspended &nbsp;|&nbsp; CCMA exposure &nbsp;|&nbsp; Vendor CPA claim in progress</div></div>
+      <span class="badge bh">Active — remediation</span>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Statistically significant gender-based bias confirmed in HR candidate screening model affecting 847 assessments over 11 months. 214 candidates incorrectly rejected at automated shortlisting stage. External HR analytics firm identified shortlisting rate disparity: male candidates shortlisted at 62% vs female at 43% for equivalent qualifications. Scoring mechanism applied gender-correlated penalties via proxy variables. Vendor bias testing used US/European dataset not fit for South African Employment Equity Act compliance.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px">
+      <div style="background:var(--of);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--ot);text-transform:uppercase;letter-spacing:.06em">Candidates affected</div><div style="font-size:12px;color:var(--ot);margin-top:4px">847 assessments reviewed. 214 incorrectly rejected. 3 re-engaged and offered positions. 211 still under human review. Full 847 re-evaluation by 30 May.</div></div>
+      <div style="background:var(--of);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--ot);text-transform:uppercase;letter-spacing:.06em">Regulatory exposure</div><div style="font-size:12px;color:var(--ot);margin-top:4px">CCMA unfair discrimination. Employment Equity Act. 6-month CCMA window approaching. Up to R16M + 10% turnover fine.</div></div>
+      <div style="background:var(--af);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--at);text-transform:uppercase;letter-spacing:.06em">Vendor claim</div><div style="font-size:12px;color:var(--at);margin-top:4px">CPA fitness-for-purpose claim. Vendor dataset not disclosed as limitation. Legal claim documented by 6 June. Arbitration if not settled.</div></div>
+      <div style="background:var(--af);border-radius:4px;padding:10px"><div style="font-size:10px;font-weight:700;color:var(--at);text-transform:uppercase;letter-spacing:.06em">Replacement decision</div><div style="font-size:12px;color:var(--at);margin-top:4px">Retrain on SA dataset vs new vendor. Options paper to Ethics Panel August 2025. Manual shortlisting with scoring criteria in interim.</div></div>
+    </div>
+  </div>
+
+  <!-- GenAI Marketing Card -->
+  <div class="model-card" style="border-left-color:var(--at)">
+    <div class="model-hdr">
+      <div><div class="model-name" style="color:var(--at)">AI Incident — INC-AI-003 &nbsp;|&nbsp; GenAI Marketing Copy Generator &nbsp;|&nbsp; Severity 3 — Operational</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">April 2025 &nbsp;|&nbsp; Model still live &nbsp;|&nbsp; Human review process mandated &nbsp;|&nbsp; Governance pathway initiated</div></div>
+      <span class="badge bm">Active — controlled</span>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">GenAI marketing copy generator produced incorrect product claims in a published advertising campaign. Model hallucinated medication efficacy claims for two pharmacy products that had not been reviewed by the marketing compliance team. Campaign recalled within 6 hours. No regulatory action, but Consumer Protection Act exposure identified. Model continues to operate daily without an approved ethics framework, explainability assessment, or structured human review workflow.</div>
+    <div style="font-size:12px;font-weight:700;color:var(--at);margin-bottom:6px">Actions:</div>
+    <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2)">
+      <div>→ Mandatory human review workflow: every piece reviewed by named senior marketing manager before publication — implemented 30 May 2025</div>
+      <div>→ Formal Tier 2 governance pathway initiated by 1 July 2025</div>
+      <div>→ Hallucination controls, explainability assessment, and bias review by 30 September 2025</div>
+    </div>
+  </div>
+
+  <div class="cb" style="margin-top:16px">
+    <div class="st">AI incident history — FY2024 to FY2025</div>
+    <div class="cw" style="height:200px"><canvas id="incHistChart" role="img" aria-label="Bar chart of AI incidents by severity and quarter"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ BIAS & FAIRNESS ════════════════════════════════════════════════════ -->
+<div class="panel" id="p-bias">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Models bias-tested</div><div class="mv" style="color:var(--at)">7<span style="font-size:14px">/14</span></div><div class="ms">50% tested</div></div>
+    <div class="mc"><div class="ml">SA-calibrated tests</div><div class="mv" style="color:var(--rt)">0<span style="font-size:14px">/14</span></div><div class="ms">EEA framework: none applied</div></div>
+    <div class="mc"><div class="ml">Bias findings confirmed</div><div class="mv" style="color:var(--rt)">1</div><div class="ms">HR screening model</div></div>
+    <div class="mc"><div class="ml">Models at risk (untested)</div><div class="mv" style="color:var(--rt)">7</div><div class="ms">Including pricing + loyalty</div></div>
+    <div class="mc"><div class="ml">Specialist firm engaged</div><div class="mv" style="color:var(--at)">Jul 2025</div><div class="ms">RFP: 15 June 2025</div></div>
+    <div class="mc"><div class="ml">All 14 tested by</div><div class="mv" style="color:var(--gt)">Oct 2025</div><div class="ms">Target completion</div></div>
+  </div>
+
+  <div class="tw" style="margin-bottom:16px">
+    <table class="dt">
+      <thead><tr>
+        <th style="min-width:190px">Model</th>
+        <th style="width:80px">Tier</th>
+        <th style="width:90px">Bias tested</th>
+        <th style="width:100px">SA-calibrated</th>
+        <th style="width:90px">Finding</th>
+        <th style="width:100px">Test date</th>
+        <th style="width:100px">Retest due</th>
+        <th>Notes</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="font-weight:700">HR candidate screening</td><td><span class="tier1">Tier 1</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bc">BIAS FOUND</span></td><td>Mar 2025</td><td>Post-replacement</td><td>Gender bias confirmed; vendor dataset US/EU not SA; shortlist rate disparity 62% M vs 43% F; model suspended</td></tr>
+        <tr><td style="font-weight:700">Rx recommendation engine v2</td><td><span class="tier1">Tier 1</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bg">No finding</span></td><td>Jan 2025</td><td>Jan 2026</td><td>Vendor test; no SA EEA categories tested; retest required with SA framework when available</td></tr>
+        <tr><td style="font-weight:700">Clinical triage AI</td><td><span class="tier1">Tier 1</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bm">Partial</span></td><td>Nov 2024</td><td>Q4 2025</td><td>Training data under-represents paediatric (4.2% vs 18% population); clinical incident partially attributed to this gap</td></tr>
+        <tr><td style="font-weight:700">Fraud detection (eCommerce)</td><td><span class="tier1">Tier 1</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bg">No finding</span></td><td>Feb 2025</td><td>Feb 2026</td><td>Vendor bias test; no EEA categories; SA-calibrated retest required Aug 2025 cohort</td></tr>
+        <tr><td style="font-weight:700">Customer churn predictor</td><td><span class="tier2">Tier 2</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bg">No finding</span></td><td>Jan 2025</td><td>Jan 2026</td><td>Tested; SA-calibrated retest required; income and race proxy variables review needed</td></tr>
+        <tr><td style="font-weight:700">Loyalty personalisation engine</td><td><span class="tier2">Tier 2</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bg">No finding</span></td><td>Jan 2025</td><td>Jan 2026</td><td>2.8M member base; demographic representation of SA population not validated</td></tr>
+        <tr><td style="font-weight:700">Support ops ticket classifier</td><td><span class="tier3">Tier 3</span></td><td><span class="badge bg">Tested</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bg">No finding</span></td><td>Mar 2025</td><td>Mar 2026</td><td>Staff-facing; lower demographic risk; annual SA retest to be included in programme</td></tr>
+        <tr><td style="font-weight:700" style="color:var(--rt)">Pricing elasticity model</td><td><span class="tier2">Tier 2</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bc">PRIORITY RISK</span></td><td>—</td><td>Aug 2025</td><td>Serves 650 stores; differential pricing with no race/income bias assessment; CPA & Equality Act exposure</td></tr>
+        <tr><td style="font-weight:700" style="color:var(--ot)">Loyalty personalisation (new)</td><td><span class="tier2">Tier 2</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bh">HIGH RISK</span></td><td>—</td><td>Aug 2025</td><td>2.8M member demographic implications; personalisation at scale without bias validation</td></tr>
+        <tr><td style="font-weight:700">GenAI marketing generator</td><td><span class="tier2">Tier 2</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bh">HIGH RISK</span></td><td>—</td><td>Sep 2025</td><td>External content generation; hallucination incident confirmed; bias review part of governance pathway</td></tr>
+        <tr><td style="font-weight:700">Supply chain demand forecast</td><td><span class="tier3">Tier 3</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bm">MODERATE</span></td><td>—</td><td>Sep 2025</td><td>Logistics data; limited personal data; but geographic bias possible in DC prioritisation</td></tr>
+        <tr><td style="font-weight:700">Inventory replenishment AI</td><td><span class="tier3">Tier 3</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bm">MODERATE</span></td><td>—</td><td>Oct 2025</td><td>Supply chain only; lower demographic risk; included in Oct 2025 cohort</td></tr>
+        <tr><td style="font-weight:700">Store staff scheduling</td><td><span class="tier4">Tier 4</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bm">MODERATE</span></td><td>—</td><td>Oct 2025</td><td>Staff scheduling; EEA employment categories relevant; included in Oct 2025 cohort</td></tr>
+        <tr><td style="font-weight:700">Warehouse anomaly detector</td><td><span class="tier3">Tier 3</span></td><td><span class="badge bc">NOT TESTED</span></td><td><span class="badge bc">Not SA-cal.</span></td><td><span class="badge bm">UNKNOWN</span></td><td>—</td><td>Oct 2025</td><td>Ungoverned pilot; scope unknown; bias testing cannot begin until model owner assigned and scope confirmed</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="cb">
+    <div class="st">Bias testing programme — planned schedule August to October 2025</div>
+    <div style="overflow-x:auto;padding:4px 0">
+    <div style="min-width:600px">
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:4px">
+        <div style="font-size:10px;font-weight:700;color:var(--text2)">Model</div>
+        <div style="font-size:10px;font-weight:700;color:var(--navy);text-align:center">Aug wk1</div>
+        <div style="font-size:10px;font-weight:700;color:var(--navy);text-align:center">Aug wk2–3</div>
+        <div style="font-size:10px;font-weight:700;color:var(--navy);text-align:center">Sep wk1–2</div>
+        <div style="font-size:10px;font-weight:700;color:var(--navy);text-align:center">Sep wk3–4</div>
+        <div style="font-size:10px;font-weight:700;color:var(--navy);text-align:center">Oct</div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Pricing elasticity</div>
+        <div style="background:#E24B4A;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Loyalty personalisation</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#E24B4A;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">GenAI marketing generator</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#EF9F27;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Clinical triage AI (retest)</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#EF9F27;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div><div style="background:var(--bg2);border-radius:3px;height:18px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Supply chain forecast</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#2E75B6;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Rx engine (SA retest)</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#2E75B6;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div><div style="background:var(--bg2);border-radius:3px;height:18px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Inventory replenishment</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#1B3A5C;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div>
+      </div>
+      <div style="display:grid;grid-template-columns:200px repeat(5,1fr);gap:4px;margin-bottom:3px;align-items:center">
+        <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Store staff scheduling</div>
+        <div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:var(--bg2);border-radius:3px;height:18px"></div><div style="background:#1B3A5C;border-radius:3px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">▶</div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GOVERNANCE MATURITY ════════════════════════════════════════════════ -->
+<div class="panel" id="p-governance">
+  <p style="font-size:13px;color:var(--text2);margin-bottom:16px">AI governance maturity assessed across eight capability domains aligned to NIST AI RMF and EU AI Act, adapted for the South African regulatory context. All eight domains must reach Level 4 simultaneously for the Q1 2026 target — no domain can be skipped.</p>
+
+  <div class="tw" style="margin-bottom:16px">
+    <table class="dt">
+      <thead><tr>
+        <th style="min-width:220px">Domain</th>
+        <th style="width:75px">Current</th>
+        <th style="width:75px">Target</th>
+        <th style="width:75px">Gap</th>
+        <th style="width:80px">Priority</th>
+        <th style="width:80px">Trend</th>
+        <th>What is missing to reach Level 4</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="font-weight:700">Ethics Panel &amp; governance structure</td><td style="font-weight:700;color:var(--rt)">2.4/5</td><td>4.0</td><td style="font-weight:700;color:var(--rt)">−1.6</td><td><span class="badge bc">Critical</span></td><td style="font-weight:700;color:var(--at)">→</td><td>Panel does not exist; charter ratification July 2025; constitution August; 5 decisions by Q1 2026 required</td></tr>
+        <tr><td style="font-weight:700">Bias and fairness testing</td><td style="font-weight:700;color:var(--rt)">2.5/5</td><td>4.0</td><td style="font-weight:700;color:var(--rt)">−1.5</td><td><span class="badge bc">Critical</span></td><td style="font-weight:700;color:var(--at)">→</td><td>7 models untested; no SA-calibrated framework; specialist firm July; all 14 tested Oct 2025</td></tr>
+        <tr><td style="font-weight:700">Incident management &amp; monitoring</td><td style="font-weight:700;color:var(--rt)">2.7/5</td><td>4.0</td><td style="font-weight:700;color:var(--rt)">−1.3</td><td><span class="badge bh">High</span></td><td style="font-weight:700;color:var(--at)">→</td><td>No model monitoring platform; incidents detected by humans; tabletop test not done; RCA standard absent</td></tr>
+        <tr><td style="font-weight:700">Model governance pathways</td><td style="font-weight:700;color:var(--rt)">2.8/5</td><td>4.0</td><td style="font-weight:700;color:var(--rt)">−1.2</td><td><span class="badge bh">High</span></td><td style="font-weight:700;color:var(--gt)">▲</td><td>5 ungoverned models; 9 governed models need policy gap assessment; hidden workstream</td></tr>
+        <tr><td style="font-weight:700">Human oversight &amp; control</td><td style="font-weight:700;color:var(--rt)">2.9/5</td><td>4.0</td><td style="font-weight:700;color:var(--rt)">−1.1</td><td><span class="badge bh">High</span></td><td style="font-weight:700;color:var(--gt)">▲</td><td>Override protocols not documented; no override rate data; clinical incident demonstrated nominal not actual oversight</td></tr>
+        <tr><td style="font-weight:700">POPIA &amp; regulatory compliance</td><td style="font-weight:700;color:var(--at)">3.1/5</td><td>4.0</td><td style="font-weight:700;color:var(--at)">−0.9</td><td><span class="badge bm">Moderate</span></td><td style="font-weight:700;color:var(--gt)">▲</td><td>IO not appointed; loyalty retention 7yr; no data subject rights for AI; cross-border unassessed</td></tr>
+        <tr><td style="font-weight:700">Model inventory &amp; classification</td><td style="font-weight:700;color:var(--at)">3.0/5</td><td>4.0</td><td style="font-weight:700;color:var(--at)">−1.0</td><td><span class="badge bm">Moderate</span></td><td style="font-weight:700;color:var(--gt)">▲</td><td>Register not ratified; shadow AI discovery incomplete; no update cadence; development models not captured</td></tr>
+        <tr><td style="font-weight:700">Policy &amp; regulatory framework</td><td style="font-weight:700;color:var(--gt)">3.6/5</td><td>4.0</td><td style="font-weight:700;color:var(--gt)">−0.4</td><td><span class="badge bg">Active</span></td><td style="font-weight:700;color:var(--gt)">▲</td><td>Policy drafted; ratification July 2025; GenAI use policy and vendor AI procurement standard not yet published</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Maturity gap by domain</div>
+      <div class="cw" style="height:230px"><canvas id="domGapChart" role="img" aria-label="Horizontal bar chart of maturity gaps by domain"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Domain maturity — current vs Level 4 target</div>
+      <div class="cw" style="height:230px"><canvas id="domRadarChart" role="img" aria-label="Radar chart of current maturity vs target across 8 domains"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GOVERNANCE PATHWAY ═════════════════════════════════════════════════ -->
+<div class="panel" id="p-pathway">
+  <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Each AI model must complete a tier-appropriate governance pathway before deployment or reactivation. Pathway requirements increase with tier — Tier 1 models (highest risk) require the most rigorous treatment. Five models currently have incomplete or non-existent pathways.</p>
+
+  <div class="tw" style="margin-bottom:16px">
+    <table class="dt">
+      <thead><tr>
+        <th style="min-width:180px">Model</th>
+        <th style="width:70px">Tier</th>
+        <th style="width:80px">Status</th>
+        <th style="width:90px">Pathway %</th>
+        <th style="width:100px">Target date</th>
+        <th style="width:80px">Owner</th>
+        <th>Remaining steps</th>
+      </tr></thead>
+      <tbody id="pathwayBody"></tbody>
+    </table>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="st">Tier 1 pathway requirements</div>
+      <div style="background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:14px">
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">1</div><div style="font-size:12px">Model risk classification & documentation</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">2</div><div style="font-size:12px">Independent technical validation</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">3</div><div style="font-size:12px">Bias testing — SA-calibrated framework</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">4</div><div style="font-size:12px">Human oversight protocol (documented + trained)</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">5</div><div style="font-size:12px">Explainability assessment</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">6</div><div style="font-size:12px">Contraindication / integration checks (clinical)</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">7</div><div style="font-size:12px">Ethics Panel review and formal approval</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">8</div><div style="font-size:12px">Board Technology & Risk Committee written approval</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">9</div><div style="font-size:12px">Post-deployment monitoring — 90 days</div></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><div style="min-width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">10</div><div style="font-size:12px">Annual renewal assessment</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="st">Pathway completion — all 14 models</div>
+      <div class="cw" style="height:320px"><canvas id="pathwayChart" role="img" aria-label="Horizontal bar chart showing governance pathway completion percentage per model"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ETHICS PANEL ═══════════════════════════════════════════════════════ -->
+<div class="panel" id="p-ethics">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Panel status</div><div class="mv" style="color:var(--pt)">Not yet</div><div class="ms">Constitution: Aug 2025</div></div>
+    <div class="mc"><div class="ml">Charter ratification</div><div class="mv" style="color:var(--at)">14 Jul</div><div class="ms">Board meeting gate</div></div>
+    <div class="mc"><div class="ml">First session</div><div class="mv" style="color:var(--at)">15 Aug</div><div class="ms">Target date</div></div>
+    <div class="mc"><div class="ml">Sessions by Q1 2026</div><div class="mv" style="color:var(--gt)">5+</div><div class="ms">Monthly from August</div></div>
+    <div class="mc"><div class="ml">Decisions required by Q1 2026</div><div class="mv">5</div><div class="ms">For Level 4 evidence</div></div>
+    <div class="mc"><div class="ml">Recruitment status</div><div class="mv" style="color:var(--at)">RFI Jun</div><div class="ms">Ethics adviser &amp; patient rep</div></div>
+  </div>
+
+  <div class="two-col" style="margin-bottom:16px">
+    <div>
+      <div class="st">Panel composition — required members</div>
+      <div class="tw">
+        <table class="dt">
+          <thead><tr><th>Role</th><th style="width:90px">Status</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td style="font-weight:700">Chair — Chief Data Officer</td><td><span class="badge bg">Confirmed</span></td><td>CDO confirmed as permanent chair; authority defined in policy CDO-POL-AI-001</td></tr>
+            <tr><td style="font-weight:700">Chief Medical Information Officer</td><td><span class="badge bg">Confirmed</span></td><td>Clinical domain authority; CMIO role defined in panel charter</td></tr>
+            <tr><td style="font-weight:700">GRC Lead</td><td><span class="badge bg">Confirmed</span></td><td>Risk and compliance oversight; GRC office representation</td></tr>
+            <tr><td style="font-weight:700">Group Legal Counsel</td><td><span class="badge bg">Confirmed</span></td><td>POPIA, EEA, and AI regulatory legal authority</td></tr>
+            <tr><td style="font-weight:700">Independent External Ethics Adviser</td><td><span class="badge bc">Recruiting</span></td><td>RFI issued 6 June; shortlist 14 July; confirmed 1 August. Must be independent of all MGSA AI vendors. AI ethics in healthcare or commercial SA context.</td></tr>
+            <tr><td style="font-weight:700">Patient / Consumer Representative</td><td><span class="badge bc">Identifying</span></td><td>Approached Cancer Alliance, TAC, SADAG for referrals. Must be Board-appointed. Non-negotiable for clinical AI credibility.</td></tr>
+            <tr><td style="font-weight:700">Panel Secretary (secretariat)</td><td><span class="badge bc">Not in place</span></td><td>Dedicated resource for agenda, minutes, model submissions, decision recording. Cannot be absorbed into BAU admin.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div class="st">Ethics Panel constitution timeline</div>
+      <div style="background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:16px">
+        <div id="ethicsTimeline"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="st">First Ethics Panel session — 15 August 2025 — agenda</div>
+  <div class="tw" style="margin-bottom:16px">
+    <table class="dt">
+      <thead><tr><th style="width:60px">Item</th><th style="min-width:200px">Agenda item</th><th style="width:100px">Type</th><th style="width:80px">Time</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td style="font-weight:700">1</td><td>Formal constitution and quorum confirmation</td><td><span class="badge bp">Constitution</span></td><td>15 min</td><td>Confirm all members present; quorum established; charter terms confirmed; conflict of interest declarations</td></tr>
+        <tr><td style="font-weight:700">2</td><td>Model classification register — formal ratification</td><td><span class="badge bm">Decision</span></td><td>30 min</td><td>Ratify all 14 models as classified; confirm 5 requiring immediate remediation; adopt update cadence of 30 days post any model change</td></tr>
+        <tr><td style="font-weight:700">3</td><td>Q2 incident RCA preliminary findings</td><td><span class="badge bc">Review</span></td><td>45 min</td><td>Clinical triage RCA findings; HR screening findings; systemic lessons; panel recommendations for CDO</td></tr>
+        <tr><td style="font-weight:700">4</td><td>HR model remediation pathway — approval</td><td><span class="badge bm">Decision</span></td><td>30 min</td><td>Retrain on SA dataset vs new vendor; options paper presented; panel to approve recommended pathway; timeline confirmed</td></tr>
+        <tr><td style="font-weight:700">5</td><td>Monthly session schedule — Q1 2026</td><td><span class="badge bg">Admin</span></td><td>15 min</td><td>Confirm dates Aug 2025 through March 2026; agree agenda template; decision recording standard adopted</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="st">Q1 2026 level 4 evidence requirements — Ethics Panel contribution</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">5 consecutive monthly sessions</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">August 2025 → December 2025</div>
+      <div style="font-size:12px;color:var(--text2)">Monthly cadence with quorum at every session</div>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">2 formal model governance approvals</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">By December 2025</div>
+      <div style="font-size:12px;color:var(--text2)">At least 2 models through Ethics Panel review and approval decision</div>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">1 quarterly Board report</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">November 2025</div>
+      <div style="font-size:12px;color:var(--text2)">First AI governance progress report to Board Technology & Risk Committee</div>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">Model register ratification</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">August 2025</div>
+      <div style="font-size:12px;color:var(--text2)">Register formally ratified at first session; update cadence established</div>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">Independent ethics adviser contribution</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">August 2025 → ongoing</div>
+      <div style="font-size:12px;color:var(--text2)">External adviser actively contributing to panel deliberations — not nominal member</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NAVY='#1B3A5C';
+function sw(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.getElementById('p-'+id).classList.add('on');
+  ['overview','models','incidents','bias','governance','pathway','ethics'].forEach((t,i)=>
+    document.querySelectorAll('.tab')[i].classList[t===id?'add':'remove']('on'));
+}
+
+/* OVERVIEW CHARTS */
+new Chart(document.getElementById('modelStatusChart'),{type:'doughnut',data:{labels:['Governed (9)','Ungoverned active (2)','Suspended (3)'],datasets:[{data:[9,2,3],backgroundColor:['#97C459','#E24B4A','#AFA9EC'],borderWidth:1,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+new Chart(document.getElementById('tierChart'),{type:'bar',data:{labels:['Tier 1\n(Critical)','Tier 2\n(High)','Tier 3\n(Moderate)','Tier 4\n(Low)'],datasets:[{label:'Governed',data:[3,3,3,0],backgroundColor:'#97C459',borderWidth:0},{label:'Ungoverned/Suspended',data:[2,1,1,0],backgroundColor:'#E24B4A',borderWidth:0},{label:'Planned',data:[0,0,0,1],backgroundColor:'#D6E4F0',borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#595959',font:{size:11}}},y:{stacked:true,max:6,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11},stepSize:1}}}}});
+new Chart(document.getElementById('matTrendChart'),{type:'line',data:{labels:['Q3 FY23','Q1 FY24','Q3 FY24','Q1 FY25','Q2 FY25','Q3 FY25','Q4 FY25','Q1 FY26'],datasets:[{label:'Actual',data:[1.8,2.2,2.6,2.9,3.2,null,null,null],borderColor:'#2E75B6',backgroundColor:'rgba(46,117,182,.08)',borderWidth:2.5,pointRadius:4,fill:true,tension:.3},{label:'Projected',data:[null,null,null,null,3.2,3.6,3.8,4.0],borderColor:'#1E6B3C',borderWidth:2,borderDash:[6,3],pointRadius:4,pointBackgroundColor:'#1E6B3C'},{label:'Target',data:[4,4,4,4,4,4,4,4],borderColor:'#9C6500',borderWidth:1.5,borderDash:[5,4],pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:1,max:5,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11}}},x:{grid:{display:false},ticks:{color:'#595959',font:{size:11}}}}}});
+new Chart(document.getElementById('biasStatusChart'),{type:'bar',data:{labels:['Tested (not SA-cal)','SA-calibrated','Not tested','Finding confirmed'],datasets:[{data:[7,0,6,1],backgroundColor:['#FFF3CD','#97C459','#F4CCCC','#E24B4A'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#595959',font:{size:11}}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11},stepSize:1}}}}});
+
+/* MODEL REGISTER */
+const MODELS=[
+  {id:'M-001',name:'Clinical triage AI',tier:'Tier 1',domain:'Clinical',status:'Suspended',bias:'Partial',owner:'CMIO/CDO',reviewed:'14 May 2025',note:'Suspended following 3 patient dosage events. Technical lock required 23 May. Reactivation Q4 2025 at earliest. Full Tier 1 pathway + Board approval required.'},
+  {id:'M-002',name:'Rx recommendation engine v2',tier:'Tier 1',domain:'Clinical',status:'Governed',bias:'Tested',owner:'CDO',reviewed:'Jan 2025',note:'Fully governed; annual review; Tier 1 pathway complete. Bias test via vendor — SA-calibrated retest required Aug 2025 cohort.'},
+  {id:'M-003',name:'Fraud detection (eCommerce)',tier:'Tier 1',domain:'Retail',status:'Governed',bias:'Tested',owner:'CDO',reviewed:'Feb 2025',note:'Fully governed; quarterly bias review; performing above case. SA-calibrated retest in Aug 2025 bias programme.'},
+  {id:'M-004',name:'HR candidate screening',tier:'Tier 1',domain:'HR',status:'Suspended',bias:'Finding',owner:'CHRO',reviewed:'2 May 2025',note:'Suspended — confirmed gender bias; 214 incorrect rejections. Replacement options to Ethics Panel August. Manual shortlisting in interim.'},
+  {id:'M-005',name:'Customer churn predictor',tier:'Tier 2',domain:'Analytics',status:'Governed',bias:'Tested',owner:'CDO',reviewed:'Jan 2025',note:'Tier 2 governed; bi-annual bias review; churn reduction 2.4%. SA-calibrated retest required.'},
+  {id:'M-006',name:'Loyalty personalisation engine',tier:'Tier 2',domain:'Retail',status:'Governed',bias:'Tested',owner:'CDO',reviewed:'Jan 2025',note:'Tier 2 governed; 2.8M member base; demographic representation of SA population not validated. Aug 2025 cohort.'},
+  {id:'M-007',name:'Pricing elasticity model',tier:'Tier 2',domain:'Retail',status:'Governed',bias:'NOT TESTED',owner:'CDO',reviewed:'Feb 2025',note:'Tier 2 governed; 650 stores; differential pricing — PRIORITY bias test Aug 2025. CPA and Equality Act exposure if biased.'},
+  {id:'M-008',name:'GenAI marketing generator',tier:'Tier 2',domain:'Marketing',status:'Ungoverned',bias:'NOT TESTED',owner:'CDO/CMO',reviewed:'Apr 2025',note:'Ungoverned; hallucination incident April; human review workflow 30 May. Tier 2 pathway by 1 July; governance completion Sep 2025.'},
+  {id:'M-009',name:'GenAI patient FAQ chatbot',tier:'Tier 1',domain:'Clinical',status:'Suspended',bias:'NOT TESTED',owner:'CMIO/CDO',reviewed:'14 May 2025',note:'Suspended simultaneously with clinical triage AI. Same reactivation conditions apply. Governance pathway Q4 2025.'},
+  {id:'M-010',name:'Supply chain demand forecast',tier:'Tier 3',domain:'Supply',status:'Governed',bias:'NOT TESTED',owner:'CDO',reviewed:'Mar 2025',note:'Tier 3 governed; R18M/yr benefit at full DC deployment Sep 2025. Bias test Sep 2025 cohort. Geographic prioritisation review.'},
+  {id:'M-011',name:'Support ops ticket classifier',tier:'Tier 3',domain:'Ops',status:'Governed',bias:'Tested',owner:'VP Ops',reviewed:'Mar 2025',note:'Tier 3 governed; FCR 82% vs 85% target; annual review. SA-calibrated retest included in bias programme.'},
+  {id:'M-012',name:'Inventory replenishment AI',tier:'Tier 3',domain:'Supply',status:'Governed',bias:'NOT TESTED',owner:'CDO',reviewed:'Mar 2025',note:'Tier 3 governed; supply chain only; bias test Oct 2025 cohort. Low demographic risk but included in programme.'},
+  {id:'M-013',name:'Store staff scheduling',tier:'Tier 4',domain:'HR',status:'Governed',bias:'NOT TESTED',owner:'CHRO',reviewed:'May 2025',note:'Tier 4 governed; annual review; EEA employment categories relevant. Oct 2025 cohort.'},
+  {id:'M-014',name:'Warehouse anomaly detector',tier:'Tier 3',domain:'Supply',status:'Ungoverned',bias:'NOT TESTED',owner:'CDO/VP Ops',reviewed:'—',note:'Ungoverned pilot; scope unknown; model owner appointed 1 June; Tier 3 pathway initiated 1 July; completion Oct 2025.'},
+];
+const allDoms=[...new Set(MODELS.map(m=>m.domain))].sort();
+const rfDom=document.getElementById('mfDom');
+allDoms.forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=d;rfDom.appendChild(o);});
+const tierCls={'Tier 1':'tier1','Tier 2':'tier2','Tier 3':'tier3','Tier 4':'tier4'};
+const statBc={'Governed':'bg','Ungoverned':'bc','Suspended':'bpu','Planned':'bp'};
+const biasBc={'Tested':'bg','Partial':'bm','NOT TESTED':'bc','Finding':'bc'};
+function renderModels(){
+  const q=(document.getElementById('msrch').value||'').toLowerCase();
+  const ft=document.getElementById('mfTier').value,fs=document.getElementById('mfStatus').value,fd=rfDom.value;
+  const f=MODELS.filter(m=>(!q||m.name.toLowerCase().includes(q))&&(!ft||m.tier===ft)&&(!fs||m.status===fs)&&(!fd||m.domain===fd));
+  document.getElementById('modelBody').innerHTML=f.map(m=>`<tr>
+    <td style="font-weight:700;font-size:11px">${m.id}</td>
+    <td style="font-weight:700">${m.name}</td>
+    <td><span class="${tierCls[m.tier]||'tier4'}">${m.tier}</span></td>
+    <td style="font-size:12px;color:var(--text2)">${m.domain}</td>
+    <td><span class="badge ${statBc[m.status]||'bp'}">${m.status}</span></td>
+    <td><span class="badge ${biasBc[m.bias]||'bm'}">${m.bias}</span></td>
+    <td style="font-size:12px">${m.owner}</td>
+    <td style="font-size:12px;white-space:nowrap">${m.reviewed}</td>
+    <td style="font-size:12px;color:var(--text2)">${m.note}</td>
+  </tr>`).join('');
+  document.getElementById('modelCount').textContent=f.length+' of '+MODELS.length+' models shown';
+}
+renderModels();
+
+/* INCIDENTS CHART */
+new Chart(document.getElementById('incHistChart'),{type:'bar',data:{labels:['Q3 FY24','Q4 FY24','Q1 FY25','Q2 FY25'],datasets:[{label:'Severity 1',data:[0,0,0,3],backgroundColor:'#E24B4A',borderWidth:0},{label:'Severity 2',data:[0,1,0,1],backgroundColor:'#EF9F27',borderWidth:0},{label:'Severity 3',data:[1,0,1,1],backgroundColor:'#FFF3CD',borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#595959',font:{size:11}}},y:{stacked:true,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11},stepSize:1}}}}});
+
+/* GOVERNANCE CHARTS */
+const domLabels=['Ethics Panel','Bias testing','Incident mgmt','Model pathways','Human oversight','POPIA','Inventory','Policy'];
+const domScores=[2.4,2.5,2.7,2.8,2.9,3.1,3.0,3.6];
+new Chart(document.getElementById('domGapChart'),{type:'bar',data:{labels:domLabels,datasets:[{label:'Gap to Level 4',data:domScores.map(s=>4.0-s),backgroundColor:domScores.map(s=>4.0-s>=1.2?'#E24B4A':4.0-s>=0.8?'#EF9F27':'#FFF3CD'),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{max:2,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11}}},y:{grid:{display:false},ticks:{color:'#595959',font:{size:10}}}}}});
+new Chart(document.getElementById('domRadarChart'),{type:'radar',data:{labels:domLabels,datasets:[{label:'Current',data:domScores,borderColor:'#2E75B6',backgroundColor:'rgba(46,117,182,.15)',borderWidth:2,pointBackgroundColor:'#2E75B6'},{label:'Level 4 target',data:[4,4,4,4,4,4,4,4],borderColor:'#1E6B3C',backgroundColor:'rgba(30,107,60,.04)',borderWidth:1.5,borderDash:[5,3],pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{min:0,max:5,ticks:{display:false},grid:{color:'rgba(0,0,0,0.07)'},pointLabels:{font:{size:9},color:'#595959'}}}}});
+
+/* PATHWAY */
+const PATHWAYS=[
+  {name:'Rx recommendation engine v2',tier:'Tier 1',status:'Governed',pct:100,target:'Complete',owner:'CDO',steps:'All Tier 1 steps complete; annual renewal due Jan 2026'},
+  {name:'Fraud detection (eCommerce)',tier:'Tier 1',status:'Governed',pct:100,target:'Complete',owner:'CDO',steps:'All Tier 1 steps complete; SA bias retest Aug 2025'},
+  {name:'Customer churn predictor',tier:'Tier 2',status:'Governed',pct:90,target:'Oct 2025',owner:'CDO',steps:'SA-calibrated bias test remaining; all other Tier 2 steps complete'},
+  {name:'Loyalty personalisation engine',tier:'Tier 2',status:'Governed',pct:90,target:'Oct 2025',owner:'CDO',steps:'SA-calibrated bias test remaining; demographic validation required'},
+  {name:'Support ops ticket classifier',tier:'Tier 3',status:'Governed',pct:95,target:'Oct 2025',owner:'VP Ops',steps:'SA-calibrated bias test remaining; Tier 3 pathway otherwise complete'},
+  {name:'Supply chain demand forecast',tier:'Tier 3',status:'Governed',pct:85,target:'Nov 2025',owner:'CDO',steps:'Bias test Sep 2025; geographic bias review; Tier 3 annual renewal'},
+  {name:'Inventory replenishment AI',tier:'Tier 3',status:'Governed',pct:80,target:'Nov 2025',owner:'CDO',steps:'Bias test Oct 2025; Ethics Panel review; Tier 3 pathway otherwise advanced'},
+  {name:'Store staff scheduling',tier:'Tier 4',status:'Governed',pct:75,target:'Dec 2025',owner:'CHRO',steps:'Bias test Oct 2025; annual Tier 4 review; EEA employment categories'},
+  {name:'Pricing elasticity model',tier:'Tier 2',status:'Governed',pct:60,target:'Dec 2025',owner:'CDO',steps:'PRIORITY bias test Aug; SA framework; CPA/Equality Act review; Ethics Panel'},
+  {name:'HR candidate screening',tier:'Tier 1',status:'Suspended',pct:20,target:'Sep 2025',owner:'CHRO',steps:'Options paper to Ethics Panel Aug; replacement decision; retraining or new vendor; full Tier 1 pathway for replacement'},
+  {name:'GenAI marketing generator',tier:'Tier 2',status:'Ungoverned',pct:15,target:'Sep 2025',owner:'CDO/CMO',steps:'Initiate pathway Jul 2025; ethical impact; hallucination controls; bias review; explainability; Ethics Panel'},
+  {name:'Warehouse anomaly detector',tier:'Tier 3',status:'Ungoverned',pct:10,target:'Oct 2025',owner:'CDO/VP Ops',steps:'Model owner Jun 2025; scope confirmed; Tier 3 pathway initiated Jul; data quality doc; PIA if personal data'},
+  {name:'Clinical triage AI',tier:'Tier 1',status:'Suspended',pct:8,target:'Q4 2025',owner:'CMIO/CDO',steps:'RCA 6 Jun; independent clinical validation; contraindication integration; override training 120 facilities; HPCSA notification; Board approval'},
+  {name:'GenAI patient FAQ chatbot',tier:'Tier 1',status:'Suspended',pct:5,target:'Q4 2025',owner:'CMIO/CDO',steps:'Same pathway conditions as clinical triage AI; joint CDO/CMIO certification required; Board approval'},
+];
+const tc={'Tier 1':'tier1','Tier 2':'tier2','Tier 3':'tier3','Tier 4':'tier4'};
+const sc={'Governed':'bg','Ungoverned':'bc','Suspended':'bpu'};
+document.getElementById('pathwayBody').innerHTML=PATHWAYS.map(p=>`<tr>
+  <td style="font-weight:700">${p.name}</td>
+  <td><span class="${tc[p.tier]||'tier4'}">${p.tier}</span></td>
+  <td><span class="badge ${sc[p.status]||'bp'}">${p.status}</span></td>
+  <td><div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:8px;background:var(--bg2);border-radius:4px;overflow:hidden"><div style="width:${p.pct}%;height:100%;background:${p.pct>=80?'#97C459':p.pct>=40?'#EF9F27':'#E24B4A'}"></div></div><span style="font-size:11px;font-weight:700;min-width:32px;text-align:right">${p.pct}%</span></div></td>
+  <td style="font-size:12px;white-space:nowrap">${p.target}</td>
+  <td style="font-size:12px">${p.owner}</td>
+  <td style="font-size:12px;color:var(--text2)">${p.steps}</td>
+</tr>`).join('');
+
+new Chart(document.getElementById('pathwayChart'),{type:'bar',data:{
+  labels:PATHWAYS.map(p=>p.name.length>22?p.name.substring(0,20)+'…':p.name),
+  datasets:[{data:PATHWAYS.map(p=>p.pct),backgroundColor:PATHWAYS.map(p=>p.pct>=80?'#97C459':p.pct>=40?'#EF9F27':'#E24B4A'),borderWidth:0}]
+},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{min:0,max:100,grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#595959',font:{size:11},callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:'#595959',font:{size:9}}}}}});
+
+/* ETHICS TIMELINE */
+const ET=[
+  {date:'23 May 2025',title:'CDO and CMIO confirmed as panel members',status:'done',desc:'Internal panel composition confirmed; secretariat role to be filled'},
+  {date:'6 June 2025',title:'Independent ethics adviser RFI issued',status:'done',desc:'Adviser profile: AI ethics in SA healthcare/commercial context; independent of all MGSA vendors'},
+  {date:'14 July 2025',title:'Ethics Panel charter ratified at Board meeting',status:'gate',desc:'Charter ratification at Board Technology & Risk Committee — zero deferral acceptable'},
+  {date:'14 July 2025',title:'Patient representative appointment — Board approval',status:'gate',desc:'CDO to identify candidate; Board appoints at July meeting; non-negotiable for clinical AI credibility'},
+  {date:'14 July 2025',title:'External ethics adviser — shortlist reviewed',status:'scheduled',desc:'Shortlist to CDO; selection decision made; appointment offer issued'},
+  {date:'1 August 2025',title:'Ethics Panel fully constituted',status:'scheduled',desc:'All members confirmed; secretariat established; panel submission template published to business units'},
+  {date:'15 August 2025',title:'First formal Ethics Panel session',status:'scheduled',desc:'Agenda: constitution; model register; Q2 incident RCAs; HR pathway; session schedule Q1 2026'},
+  {date:'Nov 2025',title:'First quarterly Board report delivered',status:'conditional',desc:'AI governance maturity progress; Ethics Panel activity; bias testing results; incident response metrics'},
+  {date:'Q1 2026',title:'Level 4 maturity confirmation — Board',status:'conditional',desc:'Board confirms Level 4; independent audit complete; Ethics Panel 5+ sessions; 2+ formal approvals'},
+];
+const etDiv=document.getElementById('ethicsTimeline');
+const stColBdr={done:'var(--gt)',gate:'var(--navy)',scheduled:'var(--blue)',conditional:'var(--at)'};
+const stColBg={done:'var(--gf)',gate:NAVY,scheduled:'var(--bf)',conditional:'var(--af)'};
+const stColTxt={done:'var(--gt)',gate:'#fff',scheduled:'var(--bt)',conditional:'var(--at)'};
+ET.forEach((e,i)=>{
+  etDiv.innerHTML+=`<div class="tl-item">
+    <div class="tl-col">
+      <div class="tl-dot" style="border-color:${stColBdr[e.status]};background:${stColBg[e.status]}"></div>
+      ${i<ET.length-1?`<div class="tl-vl"></div>`:''}
+    </div>
+    <div class="tl-body">
+      <div class="tl-date">${e.date}</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
+        <div class="tl-title">${e.title}</div>
+        <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:3px;background:${stColBg[e.status]};color:${stColTxt[e.status]};border:.5px solid ${stColBdr[e.status]}">${e.status.toUpperCase()}</span>
+      </div>
+      <div class="tl-desc">${e.desc}</div>
+    </div>
+  </div>`;
+});
+</script>
+</body>
+</html>
